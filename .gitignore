@@ -1,0 +1,16 @@
+/dist
+/.env
+/.next
+/node_modules
+/.pnpm
+*.pem
+*.key
+*.crt
+.prisma
+*.mag
+.env.local
+.env.*.local
+/.yarn
+/hashes/
+/turbo
+/.cache

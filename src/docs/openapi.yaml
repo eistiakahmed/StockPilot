@@ -1,0 +1,1377 @@
+openapi: 3.1.0
+info:
+  title: StockPilot API
+  version: "1.0.0"
+  description: AI-Powered Warehouse & Supply Chain Management System Backend API
+  contact:
+    name: StockPilot Team
+    email: api@stockpilot.com
+
+servers:
+  - url: http://localhost:3000
+    description: Development server
+  - url: https://api.stockpilot.com
+    description: Production server
+
+tags:
+  - name: Auth
+    description: Authentication endpoints
+  - name: Users
+    description: User management endpoints
+  - name: Products
+    description: Product management endpoints
+  - name: Warehouses
+    description: Warehouse management endpoints
+  - name: Suppliers
+    description: Supplier management endpoints
+  - name: Purchase Orders
+    description: Purchase order management endpoints
+  - name: Goods Receiving
+    description: Goods receipt/GRN management endpoints
+  - name: Stock
+    description: Stock and inventory endpoints
+  - name: Stock Transfer
+    description: Stock transfer between warehouses endpoints
+  - name: Dispatch
+    description: Dispatch and shipment management endpoints
+  - name: Shipment
+    description: Shipment/courier tracking endpoints
+  - name: Reports
+    description: Reporting endpoints
+  - name: AI
+    description: AI-powered forecasting and scoring endpoints
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+      example:
+        success: false
+        message: "Validation failed"
+        errors: [
+          {
+            field: "sku",
+            message: "SKU already exists"
+          }
+        ]
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+        meta:
+          type: object
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            totalPages:
+              type: integer
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          default: 1
+        limit:
+          type: integer
+          default: 10
+        total:
+          type: integer
+          default: 0
+        totalPages:
+          type: integer
+          default: 0
+
+    APIAuthLoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    APIAuthLoginResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                token:
+                  type: string
+                user:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                    email:
+                      type: string
+                    role:
+                      type: string
+
+    APIUserCreateRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        role:
+          type: string
+
+    APIUserResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                user:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                    email:
+                      type: string
+                    role:
+                      type: string
+                    isActive:
+                      type: boolean
+
+    APIProductCreateRequest:
+      type: object
+      required:
+        - sku
+        - name
+        - unit
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        unit:
+          type: string
+        reorderLevel:
+          type: integer
+          default: 10
+
+    APIProductResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                product:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    sku:
+                      type: string
+                    name:
+                      type: string
+                    category:
+                      type: string
+                    unit:
+                      type: string
+                    reorderLevel:
+                      type: integer
+
+    APiWarehouseCreateRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        location:
+          type: string
+
+    APiWarehouseResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                warehouse:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                    location:
+                      type: string
+                    isActive:
+                      type: boolean
+
+    APISupplierCreateRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        leadTimeDays:
+          type: integer
+          default: 7
+
+    APISupplierResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                supplier:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                    phone:
+                      type: string
+                    email:
+                      type: string
+                    leadTimeDays:
+                      type: integer
+
+    APIPurchaseOrderCreateRequest:
+      type: object
+      required:
+        - supplierId
+        - warehouseId
+        - createdById
+      properties:
+        poNumber:
+          type: string
+        supplierId:
+          type: string
+        warehouseId:
+          type: string
+        createdById:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, APPROVED, SENT, RECEIVED, CANCELLED]
+        expectedDate:
+          type: string
+          format: date
+
+    APIPurchaseOrderResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                purchaseOrder:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    poNumber:
+                      type: string
+                    supplierId:
+                      type: string
+                    warehouseId:
+                      type: string
+                    status:
+                      type: string
+                    expectedDate:
+                      type: string
+
+    APIGoodsReceiptCreateRequest:
+      type: object
+      required:
+        - purchaseOrderId
+        - receivedById
+      properties:
+        grnNumber:
+          type: string
+        purchaseOrderId:
+          type: string
+        receivedById:
+          type: string
+        receivedDate:
+          type: string
+        note:
+          type: string
+
+    APIGoodsReceiptResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                goodsReceipt:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    grnNumber:
+                      type: string
+                    purchaseOrderId:
+                      type: string
+                    receivedDate:
+                      type: string
+
+    APIStockTransferCreateRequest:
+      type: object
+      required:
+        - fromWarehouseId
+        - toWarehouseId
+        - requestedById
+      properties:
+        transferNumber:
+          type: string
+        fromWarehouseId:
+          type: string
+        toWarehouseId:
+          type: string
+        requestedById:
+          type: string
+        status:
+          type: string
+          enum: [REQUESTED, IN_TRANSIT, COMPLETED, CANCELLED]
+
+    APIStockTransferResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                stockTransfer:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    transferNumber:
+                      type: string
+                    fromWarehouseId:
+                      type: string
+                    toWarehouseId:
+                      type: string
+                    status:
+                      type: string
+
+    APIDispatchCreateRequest:
+      type: object
+      required:
+        - warehouseId
+        - customerName
+        - createdById
+      properties:
+        dispatchNumber:
+          type: string
+        warehouseId:
+          type: string
+        customerName:
+          type: string
+        status:
+          type: string
+          enum: [PACKED, SHIPPED, IN_TRANSIT, DELIVERED, DELAYED]
+        dispatchedAt:
+          type: string
+          format: date-time
+        createdById:
+          type: string
+
+    APIDispatchResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                dispatch:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    dispatchNumber:
+                      type: string
+                    warehouseId:
+                      type: string
+                    customerName:
+                      type: string
+                    status:
+                      type: string
+
+    APIShipmentCreateRequest:
+      type: object
+      properties:
+        courier:
+          type: string
+        trackingNo:
+          type: string
+        status:
+          type: string
+          enum: [PACKED, SHIPPED, IN_TRANSIT, DELIVERED, DELAYED]
+        expectedDelivery:
+          type: string
+          format: date-time
+
+    APIShipmentResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessResponse"
+        - properties:
+            data:
+              type: object
+              properties:
+                shipment:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    dispatchId:
+                      type: string
+                    courier:
+                      type: string
+                    trackingNo:
+                      type: string
+                    status:
+                      type: string
+
+    APIRoleEnum:
+      type: string
+      enum: [ADMIN, PROCUREMENT_MANAGER, WAREHOUSE_STAFF, DISPATCH_STAFF, MANAGER]
+
+    APIMovementTypeEnum:
+      type: string
+      enum: [GOODS_RECEIVED, TRANSFER_IN, TRANSFER_OUT, DISPATCH, ADJUSTMENT]
+
+    APIPurchaseOrderStatusEnum:
+      type: string
+      enum: [DRAFT, APPROVED, SENT, RECEIVED, CANCELLED]
+
+    APIStockTransferStatusEnum:
+      type: string
+      enum: [REQUESTED, IN_TRANSIT, COMPLETED, CANCELLED]
+
+    APIDispatchStatusEnum:
+      type: string
+      enum: [PACKED, SHIPPED, IN_TRANSIT, DELIVERED, DELAYED]
+
+    APIShipmentStatusEnum:
+      type: string
+      enum: [PACKED, SHIPPED, IN_TRANSIT, DELIVERED, DELAYED]
+
+paths:
+  /api/auth/login:
+    post:
+      summary: User login
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIAuthLoginRequest"
+      responses:
+        "200":
+          description: Successful login
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APIAuthLoginResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/auth/me:
+    get:
+      summary: Get current user profile
+      tags: [Auth]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/users:
+    get:
+      summary: Get all users
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Page number
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          description: Items per page
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Users retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "403":
+          description: Forbidden - Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    post:
+      summary: Create user
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIUserCreateRequest"
+      responses:
+        "201":
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/users/{id}:
+    get:
+      summary: Get user by ID
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          description: Invalid ID format
+        "404":
+          description: User not found
+
+    patch:
+      summary: Update user
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIUserCreateRequest"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User updated successfully
+        "400":
+          description: Validation failed or Invalid ID format
+        "404":
+          description: User not found
+
+    patch /api/users/{id}/status:
+      summary: Update user status
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isActive:
+                  type: boolean
+      responses:
+        "200":
+          description: User status updated successfully
+        "400":
+          description: Invalid ID format
+        "404":
+          description: User not found
+
+  /api/products:
+    get:
+      summary: Get all products
+      tags: [Products]
+      parameters:
+        - name: page
+          in: query
+          description: Page number
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          description: Items per page
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Products retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+    post:
+      summary: Create product
+      tags: [Products]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIProductCreateRequest"
+      responses:
+        "201":
+          description: Product created successfully
+        "400":
+          description: Validation failed - SKU must be unique
+
+  /api/products/{id}:
+    get:
+      summary: Get product by ID
+      tags: [Products]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Product retrieved successfully
+        "400":
+          description: Invalid ID format
+        "404":
+          description: Product not found
+
+    patch:
+      summary: Update product
+      tags: [Products]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIProductCreateRequest"
+      responses:
+        "200":
+          description: Product updated successfully
+        "400":
+          description: Validation failed
+
+    delete:
+      summary: Delete product
+      tags: [Products]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Product deleted successfully
+        "400":
+          description: Cannot delete product with related records
+        "404":
+          description: Product not found
+
+  /api/warehouses:
+    get:
+      summary: Get all warehouses
+      tags: [Warehouses]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Warehouses retrieved successfully
+
+    post:
+      summary: Create warehouse
+      tags: [Warehouses]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APiWarehouseCreateRequest"
+      responses:
+        "201":
+          description: Warehouse created successfully
+
+  /api/warehouses/{id}:
+    get:
+      summary: Get warehouse by ID
+      tags: [Warehouses]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Warehouse retrieved successfully
+
+    patch:
+      summary: Update warehouse
+      tags: [Warehouses]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                location:
+                  type: string
+      responses:
+        "200":
+          description: Warehouse updated successfully
+
+  /api/suppliers:
+    get:
+      summary: Get all suppliers
+      tags: [Suppliers]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Suppliers retrieved successfully
+
+    post:
+      summary: Create supplier
+      tags: [Suppliers]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APISupplierCreateRequest"
+      responses:
+        "201":
+          description: Supplier created successfully
+
+    patch:
+      summary: Update supplier
+      tags: [Suppliers]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APISupplierCreateRequest"
+      responses:
+        "200":
+          description: Supplier updated successfully
+
+    delete:
+      summary: Delete supplier
+      tags: [Suppliers]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Supplier deleted successfully
+
+  /api/purchase-orders:
+    get:
+      summary: Get all purchase orders
+      tags: [Purchase Orders]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Purchase orders retrieved successfully
+
+    post:
+      summary: Create purchase order
+      tags: [Purchase Orders]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIPurchaseOrderCreateRequest"
+      responses:
+        "201":
+          description: Purchase order created successfully
+
+  /api/purchase-orders/{id}:
+    get:
+      summary: Get purchase order by ID
+      tags: [Purchase Orders]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Purchase order retrieved successfully
+
+    patch:
+      summary: Update purchase order
+      tags: [Purchase Orders]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [DRAFT, APPROVED, SENT, RECEIVED, CANCELLED]
+      responses:
+        "200":
+          description: Purchase order updated successfully
+
+    patch /api/purchase-orders/{id}/approve:
+      summary: Approve purchase order
+      tags: [Purchase Orders]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approvedById:
+                  type: string
+      responses:
+        "200":
+          description: Purchase order approved successfully
+
+  /api/grn:
+    get:
+      summary: Get all goods receipts
+      tags: [Goods Receiving]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Goods receipts retrieved successfully
+
+    post:
+      summary: Create goods receipt
+      tags: [Goods Receiving]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIGoodsReceiptCreateRequest"
+      responses:
+        "201":
+          description: Goods receipt created successfully
+
+  /api/grn/{id}:
+    get:
+      summary: Get goods receipt by ID
+      tags: [Goods Receiving]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Goods receipt retrieved successfully
+
+  /api/stock:
+    get:
+      summary: Get stock levels
+      tags: [Stock]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Stock levels retrieved successfully
+
+  /api/stock/{productId}:
+    get:
+      summary: Get stock by product ID
+      tags: [Stock]
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Stock retrieved successfully
+
+  /api/stock/movements:
+    get:
+      summary: Get stock movements
+      tags: [Stock]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: type
+          in: query
+          description: Filter by movement type
+          schema:
+            type: string
+            enum: [GOODS_RECEIVED, TRANSFER_IN, TRANSFER_OUT, DISPATCH, ADJUSTMENT]
+        - name: productId
+          in: query
+          description: Filter by product ID
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Stock movements retrieved successfully
+
+  /api/transfers:
+    get:
+      summary: Get all stock transfers
+      tags: [Stock Transfer]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Stock transfers retrieved successfully
+
+    post:
+      summary: Create stock transfer
+      tags: [Stock Transfer]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIStockTransferCreateRequest"
+      responses:
+        "201":
+          description: Stock transfer created successfully
+
+    patch /api/transfers/{id}/status:
+      summary: Update stock transfer status
+      tags: [Stock Transfer]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [REQUESTED, IN_TRANSIT, COMPLETED, CANCELLED]
+      responses:
+        "200":
+          description: Stock transfer status updated successfully
+
+  /api/dispatches:
+    get:
+      summary: Get all dispatches
+      tags: [Dispatch]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Dispatches retrieved successfully
+
+    post:
+      summary: Create dispatch
+      tags: [Dispatch]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APIDispatchCreateRequest"
+      responses:
+        "201":
+          description: Dispatch created successfully
+
+  /api/dispatches/{id}:
+    get:
+      summary: Get dispatch by ID
+      tags: [Dispatch]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dispatch retrieved successfully
+
+  /api/shipments:
+    get:
+      summary: Get all shipments
+      tags: [Shipment]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Shipments retrieved successfully
+
+  /api/reports/low-stock:
+    get:
+      summary: Get low stock report
+      tags: [Reports]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: threshold
+          in: query
+          description: Stock threshold
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Low stock report retrieved successfully
+
+  /api/reports/inventory:
+    get:
+      summary: Get inventory report
+      tags: [Reports]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: warehouseId
+          in: query
+          description: Filter by warehouse ID
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Inventory report retrieved successfully
+
+  /api/reports/stock-movements:
+    get:
+      summary: Get stock movements report
+      tags: [Reports]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: startDate
+          in: query
+          description: Start date
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          description: End date
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Stock movements report retrieved successfully
+
+  /api/reports/supplier-summary:
+    get:
+      summary: Get supplier summary report
+      tags: [Reports]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: supplierId
+          in: query
+          description: Filter by supplier ID
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Supplier summary retrieved successfully
+
+  /api/ai/forecast:
+    get:
+      summary: Get demand forecast
+      tags: [AI]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: query
+          description: Product ID
+          schema:
+            type: string
+        - name: warehouseId
+          in: query
+          description: Warehouse ID
+          schema:
+            type: string
+        - name: days
+          in: query
+          description: Forecast days
+          schema:
+            type: integer
+            default: 30
+      responses:
+        "200":
+          description: Demand forecast retrieved successfully
+
+  /api/ai/supplier-scores:
+    get:
+      summary: Get supplier performance scores
+      tags: [AI]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: supplierId
+          in: query
+          description: Supplier ID
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Supplier scores retrieved successfully

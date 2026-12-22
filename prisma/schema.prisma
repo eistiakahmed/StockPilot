@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+// Enums
+enum UserRole {
+  ADMIN
+  PROCUREMENT_MANAGER
+  WAREHOUSE_STAFF
+  DISPATCH_STAFF
+  MANAGER
+}
+
+// Models
+
+model User {
+  id              String                @id @default(cuid())
+  name            String
+  email           String                @unique
+  passwordHash    String
+  role            UserRole              @default(WAREHOUSE_STAFF)
+  isActive        Boolean               @default(true)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  // Relations
+  createdPurchaseOrders  PurchaseOrder[]      @relation("CreatedPurchaseOrders", references: { creatorId: "id" })
+  purchaseOrders         PurchaseOrder[]      @relation("PurchaseOrders")
+  goodsReceipts          GoodsReceipt[]       @relation("GoodsReceipts")
+  stockTransfers         StockTransfer[]      @relation("StockTransfers")
+  dispatches             Dispatch[]           @relation("Dispatches")
+}
+
+model Product {
+  id          String                @id @default(cuid())
+  sku         String                @unique
+  name        String
+  category    String?
+  unit        String
+  reorderLevel Int                  @default(10)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  // Relations
+  supplierProducts  SupplierProduct[]
+  inventory         Inventory[]
+  stockMovements    StockMovement[]
+  purchaseOrderItems PurchaseOrderItem[]
+  goodsReceiptItems GoodsReceiptItem[]
+  stockTransferItems StockTransferItem[]
+  dispatchItems     DispatchItem[]
+}
+
+model Warehouse {
+  id          String                @id @default(cuid())
+  name        String
+  location    String?
+  isActive    Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  // Relations
+  inventory       Inventory[]
+  dispatches      Dispatch[]
+}
+
+model Supplier {
+  id          String                @id @default(cuid())
+  name        String
+  phone       String?
+  email       String?
+  leadTimeDays Int                  @default(7)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  // Relations
+  supplierProducts   SupplierProduct[]
+  purchaseOrders     PurchaseOrder[]
+}
+
+model SupplierProduct {
+  supplierId   String                @relation("SupplierProductSupplier", fields: [supplierId], references: [id])
+  productId    String                @relation("SupplierProductProduct", fields: [productId], references: [id])
+  unitPrice    Decimal               @default(0)
+  createdAt    DateTime              @default(now())
+
+  @@unique([supplierId, productId])
+
+  // Relations
+  supplier   Supplier
+  product    Product
+}
+
+model Inventory {
+  id            String                @id @default(cuid())
+  productId     String                @relation(fields: [productId], references: [id])
+  warehouseId   String                @relation(fields: [warehouseId], references: [id])
+  quantity      Decimal               @default(0)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@unique([productId, warehouseId])
+
+  // Relations
+  product   Product
+  warehouse Warehouse
+}
+
+model StockMovement {
+  id            String                @id @default(cuid())
+  productId     String                @relation(fields: [productId], references: [id])
+  warehouseId   String?               @relation(fields: [warehouseId], references: [id])
+  type          String
+  quantity      Decimal               @default(0)
+  referenceId   String?               // PurchaseOrderId, StockTransferId, or DispatchId
+  note          String?
+  createdAt     DateTime              @default(now())
+
+  // Relations
+  product   Product
+  warehouse Warehouse?
+}
+
+model PurchaseOrder {
+  id                String                @id @default(cuid())
+  poNumber        String                @unique
+  supplierId      String                @relation(fields: [supplierId], references: [id])
+  warehouseId     String                @relation(fields: [warehouseId], references: [id])
+  createdById     String                @relation(fields: [createdById], references: [id])
+  status          String
+  expectedDate    DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  // Status: DRAFT | APPROVED | SENT | RECEIVED | CANCELLED
+
+  // Relations
+  supplier        Supplier
+  warehouse       Warehouse
+  creator         User                 @relation("CreatedPurchaseOrders", fields: [createdById], references: [id])
+  purchaseOrderItems PurchaseOrderItem[]
+  goodsReceipts   GoodsReceipt[]
+}
+
+model PurchaseOrderItem {
+  id               String                @id @default(cuid())
+  purchaseOrderId  String                @relation(fields: [purchaseOrderId], references: [id])
+  productId        String                @relation(fields: [productId], references: [id])
+  quantity         Decimal               @default(0)
+  unitPrice        Decimal               @default(0)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  // Relations
+  purchaseOrder    PurchaseOrder
+  product          Product
+}
+
+model GoodsReceipt {
+  id              String                @id @default(cuid())
+  grnNumber       String                @unique
+  purchaseOrderId String                @relation(fields: [purchaseOrderId], references: [id])
+  receivedById    String                @relation(fields: [receivedById], references: [id])
+  receivedDate    DateTime
+  note            String?
+  createdAt       DateTime              @default(now())
+
+  // Relations
+  purchaseOrder    PurchaseOrder
+  receivedBy       User                 @relation("GoodsReceipts", fields: [receivedById], references: [id])
+  goodsReceiptItems GoodsReceiptItem[]
+}
+
+model GoodsReceiptItem {
+  id                String                @id @default(cuid())
+  goodsReceiptId    String                @relation(fields: [goodsReceiptId], references: [id])
+  productId         String                @relation(fields: [productId], references: [id])
+  receivedQty       Decimal               @default(0)
+  rejectedQty       Decimal               @default(0)
+  createdAt         DateTime              @default(now())
+
+  // Relations
+  goodsReceipt   GoodsReceipt
+  product          Product
+}
+
+model StockTransfer {
+  id                String                @id @default(cuid())
+  transferNumber    String                @unique
+  fromWarehouseId   String                @relation(fields: [fromWarehouseId], references: [id])
+  toWarehouseId     String                @relation(fields: [toWarehouseId], references: [id])
+  requestedById     String                @relation(fields: [requestedById], references: [id])
+  status            String
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  // Status: REQUESTED | IN_TRANSIT | COMPLETED | CANCELLED
+
+  // Relations
+  fromWarehouse     Warehouse          @relation("FromWarehouse", fields: [fromWarehouseId], references: [id])
+  toWarehouse       Warehouse          @relation("ToWarehouse", fields: [toWarehouseId], references: [id])
+  requester         User               @relation("RequestedStockTransfers", fields: [requestedById], references: [id])
+  stockTransferItems StockTransferItem[]
+}
+
+model StockTransferItem {
+  id                String                @id @default(cuid())
+  stockTransferId   String                @relation(fields: [stockTransferId], references: [id])
+  productId         String                @relation(fields: [productId], references: [id])
+  quantity          Decimal               @default(0)
+  createdAt         DateTime              @default(now())
+
+  // Relations
+  stockTransfer   StockTransfer
+  product           Product
+}
+
+model Dispatch {
+  id                String                @id @default(cuid())
+  dispatchNumber    String                @unique
+  warehouseId       String                @relation(fields: [warehouseId], references: [id])
+  customerName      String
+  status            String
+  dispatchedAt      DateTime?
+  createdById       String                @relation(fields: [createdById], references: [id])
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  // Status: PACKED | SHIPPED | IN_TRANSIT | DELIVERED | DELAYED
+
+  // Relations
+  warehouse         Warehouse
+  creator           User               @relation("CreatedDispatches", fields: [createdById], references: [id])
+  dispatchItems     DispatchItem[]
+  shipment          Shipment?
+}
+
+model DispatchItem {
+  id                String                @id @default(cuid())
+  dispatchId        String                @relation(fields: [dispatchId], references: [id])
+  productId         String                @relation(fields: [productId], references: [id])
+  quantity          Decimal               @default(0)
+  createdAt         DateTime              @default(now())
+
+  // Relations
+  dispatch        Dispatch
+  product           Product
+}
+
+model Shipment {
+  id                String                @id @default(cuid())
+  dispatchId        String                @unique
+  courier           String?
+  trackingNo        String?
+  status            String
+  expectedDelivery  DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  // Status: PACKED | SHIPPED | IN_TRANSIT | DELIVERED | DELAYED
+
+  // Relations
+  dispatch          Dispatch
+}
+
+model Report {
+  id                String                @id @default(cuid())
+  title             String
+  type              String
+  data              Json?
+  generatedAt       DateTime              @default(now())
+  generatedById     String                @relation(fields: [generatedById], references: [id])
+  generatedBy       User                 @relation("GeneratedReports", fields: [generatedById], references: [id])
+}
